@@ -4,7 +4,7 @@ import { createAsyncThunk, createSelector, createSlice, type PayloadAction } fro
 import { type RootState } from '../../../app/store/configureStore';
 import { postNewTransaction } from '../../transactions/reducers/transactionSlice';
 
-import type { AddAssetValues, Asset, Wallet } from '../../../app/models/wallet';
+import type { AddAssetValues, Asset, GrandTotalResponse, Wallet } from '../../../app/models/wallet';
 
 import agent from '../../../app/api/agent';
 
@@ -12,11 +12,18 @@ import agent from '../../../app/api/agent';
 interface WalletState {
     wallets: Wallet[];
     loading: boolean;
+    selectedWalletId: string | null;
+    grandTotal: GrandTotalResponse | null;
+    grandTotalLoading: boolean;
+
 }
 
 const initialState: WalletState = {
     wallets: [],
-    loading: false
+    loading: false,
+    selectedWalletId: null,
+    grandTotal: null,
+    grandTotalLoading: false
 };
 
 export const addNewAsset = createAsyncThunk<
@@ -65,6 +72,29 @@ export const removeAsset = createAsyncThunk<
         }
     });
 
+export const fetchWalletGrandTotal = createAsyncThunk<
+        GrandTotalResponse,
+        string,
+        { rejectValue: string }>
+    ('wallets/fetchWalletGrandTotal', async (walletId, thunkAPI) => {
+        try {
+            const response = await agent.walletService.getWalletGrandTotal(walletId);
+            
+            if (!response.isSuccess || !response.data) {
+                return thunkAPI.rejectWithValue(response.errors?.join(' ') || 'Failed to calculate grand total.');
+            }
+            
+            return response.data;
+        }
+        catch (error: unknown) {
+            if (axios.isAxiosError(error)) {
+                return thunkAPI.rejectWithValue(error.response?.data?.error || 'Failed to fetch grand total.');
+            }
+            
+            return thunkAPI.rejectWithValue('An unexpected system exception occurred.');
+        }
+    });
+
 export const walletSlice = createSlice({
     name: 'wallets',
     initialState,
@@ -75,6 +105,9 @@ export const walletSlice = createSlice({
         },
         setLoading: (state, action: PayloadAction<boolean>) => {
             state.loading = action.payload;
+        },
+        setSelectedWalletId: (state, action: PayloadAction<string>) => {
+            state.selectedWalletId = action.payload;
         },
         // Real-time web socket reaction reducer
         updateAssetBalance: (state, action: PayloadAction<{ assetId: string; newBalance: number; }>) => {
@@ -152,6 +185,23 @@ export const walletSlice = createSlice({
             state.loading = false;
         });
         // -=-=-=-=-=--=-=-=-=-=- END REMOVE ASSET -=-=-=-=-=--=-=-=-=-=-
+
+        // -=-=-=-=-=--=-=-=-=-=- GRAND TOTAL -=-=-=-=-=--=-=-=-=-=-
+        builder.addCase(fetchWalletGrandTotal.pending, (state) => {
+            state.grandTotalLoading = true;
+        });
+
+        builder.addCase(fetchWalletGrandTotal.fulfilled, (state, action) => {
+            state.grandTotalLoading = false;
+            state.grandTotal = action.payload;
+        });
+
+        builder.addCase(fetchWalletGrandTotal.rejected, (state) => {
+            state.grandTotalLoading = false;
+            state.grandTotal = { grandTotalUsd: 0, excludedTickers: [], isAvailable: false };
+        });
+
+        // -=-=-=-=-=--=-=-=-=-=- END GRAND TOTAL -=-=-=-=-=--=-=-=-=-=-
     }
 });
 
@@ -170,6 +220,21 @@ export const selectWalletsLoading = createSelector(
     [selectWalletState],
     (walletState) => walletState.loading
 );
+
+export const selectSelectedWalletId = createSelector(
+    [selectWalletState],
+    (walletState) => walletState.selectedWalletId
+);
+
+export const selectGrandTotal = createSelector(
+    [selectWalletState],
+    (walletState) => walletState.grandTotal
+);
+
+export const selectGrandTotalLoading = createSelector(
+    [selectWalletState],
+    (walletState) => walletState.grandTotalLoading
+);
 // --------------------------------------------------------------
 
-export const { setWallets, setLoading, updateAssetBalance } = walletSlice.actions;
+export const { setSelectedWalletId, setWallets, setLoading, updateAssetBalance } = walletSlice.actions;
