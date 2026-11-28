@@ -2,7 +2,7 @@ import axios, { type AxiosResponse } from 'axios';
 
 import type { Result } from '../models/apiResponse';
 import type { AuthResponse, LoginCredentials, UserFormValues } from '../models/user';
-import type { AddAssetValues, Asset, Wallet } from '../models/wallet';
+import type { AddAssetValues, Asset, GrandTotalResponse, Wallet } from '../models/wallet';
 import type { Transaction, TransactionFormValues, TransactionResponse } from '../models/transaction';
 
 import { API_VERSION_V1, GATEWAY_URL } from '../../common/utils/constants';
@@ -69,6 +69,8 @@ const walletService = {
         api.post<Result<Asset>>(`${API_VERSION_V1}/wallets/${walletId}/assets`, body, { headers: { 'Content-Type': 'application/json' } }).then(responseBody),
     removeAssetFromWallet: (walletId: string, ticker: string) =>
         api.delete<Result<string>>(`${API_VERSION_V1}/wallets/${walletId}/assets/${ticker}`).then(responseBody),
+    getWalletGrandTotal: (walletId: string) =>
+        api.get<Result<GrandTotalResponse>>(`${API_VERSION_V1}/wallets/${walletId}/grandtotal`).then(responseBody),
 };
 
 const transactionService = {

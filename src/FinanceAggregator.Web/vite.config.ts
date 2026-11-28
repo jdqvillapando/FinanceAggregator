@@ -20,6 +20,20 @@ export default defineConfig({
     // Generate clean manifest for static asset linking
     manifest: true,
     sourcemap: false,
+    // This solves the ff. warning during build:
+    // (!) Some chunks are larger than 500 kB after minification. Consider:
+    // - Using dynamic import() to code-split the application
+    // - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+    // - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            return id.toString().split('node_modules/')[1].split('/')[0].toString();
+          }
+        }
+      },
+    },
   },
   plugins: [
     react(),
