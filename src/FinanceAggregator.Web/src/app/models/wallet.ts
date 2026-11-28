@@ -18,3 +18,9 @@ export interface Wallet {
     name: string;
     assets: Asset[];
 }
+
+export interface GrandTotalResponse {
+  grandTotalUsd: number;
+  excludedTickers: string[];
+  isAvailable: boolean;
+}
