@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 
 import { useAppDispatch, useAppSelector } from '../../app/store/configureStore';
-import { updateAssetBalance } from '../../features/wallets/reducers/walletSlice';
+import { fetchWalletGrandTotal, selectAllWallets, selectSelectedWalletId, updateAssetBalance } from '../../features/wallets/reducers/walletSlice';
 import { GATEWAY_URL } from '../utils/constants';
 
 
@@ -10,7 +10,16 @@ export const useWalletHub = () => {
     const dispatch = useAppDispatch();
     // Guard using active user session metadata (token is concealed in HttpOnly cookie)
     const user = useAppSelector(state => state.auth.user);
+    const wallets = useAppSelector(selectAllWallets);
+    const selectedWalletId = useAppSelector(selectSelectedWalletId);
+
     const connectionRef = useRef<HubConnection | null>(null);
+    // Keep latest wallet state in a ref so the SignalR callback reads fresh values without forcing the WebSocket connection to restart on state changes
+    const walletContextRef = useRef({ wallets, selectedWalletId });
+
+    useEffect(() => {
+        walletContextRef.current = { wallets, selectedWalletId };
+    }, [wallets, selectedWalletId]);
 
     useEffect(() => {
         // Guard condition: Only establish a persistent connection if the user is actively authenticated
@@ -42,6 +51,17 @@ export const useWalletHub = () => {
             
             // Dispatch the values straight to Redux for instantaneous, zero-refresh UI hydration!
             dispatch(updateAssetBalance({ assetId, newBalance }));
+
+            // Recalculate Grand Total if the updated asset belongs to the currently selected wallet
+            const { wallets: currentWallets, selectedWalletId: activeWalletId } = walletContextRef.current;
+            if (activeWalletId) {
+                const activeWallet = currentWallets.find((w) => w.id === activeWalletId);
+                const belongsToActiveWallet = activeWallet?.assets.some((a) => a.id === assetId);
+
+                if (belongsToActiveWallet) {
+                    dispatch(fetchWalletGrandTotal(activeWalletId));
+                }
+            }
         });
 
         // Fire the asynchronous connection pipeline
